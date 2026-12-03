@@ -1,10 +1,14 @@
-import logging
 import hashlib
+import logging
+from decimal import Decimal, InvalidOperation
 
 from django.core.cache import cache
 from django.db.models import Prefetch
 from django.http import JsonResponse
-from rest_framework import filters, status, viewsets
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from rest_framework import filters, serializers, status, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -39,6 +43,15 @@ def games_plain_django(request):
 
 
 class HelloAPIView(APIView):
+    @extend_schema(
+        responses=inline_serializer(
+            name="HelloResponse",
+            fields={
+                "message": serializers.CharField(),
+                "status": serializers.CharField(),
+            },
+        )
+    )
     def get(self, request):
         return Response({"message": "Hello, DRF!", "status": "It works on my machine"})
 
@@ -49,6 +62,18 @@ class GameViewSet(viewsets.ModelViewSet):
     search_fields = ["title", "genre", "developer__name"]
     ordering_fields = ["title", "rating", "released", "created_at"]
     ordering = ["-created_at", "-id"]
+
+
+    @extend_schema(
+            parameters=[
+                OpenApiParameter("genre", OpenApiTypes.STR, description="Фильтр по жанру."),
+                OpenApiParameter("developer", OpenApiTypes.INT, description="ID разработчика."),
+                OpenApiParameter("platform", OpenApiTypes.INT, description="ID платформы."),
+                OpenApiParameter("min_rating", OpenApiTypes.NUMBER, description="Минимальный рейтинг"),
+                OpenApiParameter("max_rating", OpenApiTypes.NUMBER, description="Максимальный рейтинг"),
+            ],
+            tags=["Игры"],
+    )
 
     def get_queryset(self):
         queryset = Game.objects.select_related("developer").prefetch_related(
@@ -63,6 +88,28 @@ class GameViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(developer_id=developer_id)
         if platform_id:
             queryset = queryset.filter(platforms__id=platform_id)
+
+        min_rating = self.request.query_params.get("min_rating")
+        max_rating = self.request.query_params.get("max_rating")
+        if min_rating is not None or max_rating is not None:
+            try:
+                min_value = Decimal(min_rating) if min_rating is not None else None
+                max_value = Decimal(max_rating) if max_rating is not None else None
+            except InvalidOperation:
+                raise ValidationError({"rating": "Укажите число от 0 до 10."})
+
+            if any(value is not None and not value.is_finite() for value in (min_value, max_value)):
+                raise ValidationError({"rating": "Укажите конечное число от 0 до 10."})
+            if any(value is not None and not Decimal(0) <= value <= Decimal(10)
+                   for value in (min_value, max_value)):
+                raise ValidationError({"rating": "Рейтинг должен быть от 0 до 10."})
+            if min_value is not None and max_value is not None and min_value > max_value:
+                raise ValidationError({"rating": "min_rating не может быть больше max_rating."})
+
+            if min_value is not None:
+                queryset = queryset.filter(rating__gte=min_value)
+            if max_value is not None:
+                queryset = queryset.filter(rating__lte=max_value)
         return queryset.distinct()
 
     def list(self, request, *args, **kwargs):
@@ -75,6 +122,8 @@ class GameViewSet(viewsets.ModelViewSet):
         serializer.save()
         logger.info("Создана игра")
         invalidate_games_cache()
+
+
 
     def perform_update(self, serializer):
         serializer.save()

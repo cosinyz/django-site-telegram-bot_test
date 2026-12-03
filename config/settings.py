@@ -1,5 +1,7 @@
 from pathlib import Path
 from decouple import config
+import os
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -13,6 +15,12 @@ ALLOWED_HOSTS = config(
     cast=lambda value: [host.strip() for host in value.split(',')]
 )
 
+RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+    CSRF_TRUSTED_ORIGINS = [f'https://{RENDER_EXTERNAL_HOSTNAME}']
+
+    
 INTERNAL_IPS = ["127.0.0.1", "localhost"]
 
 INSTALLED_APPS = [
@@ -23,10 +31,116 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'drf_spectacular',
     'debug_toolbar',
 
     'games'
 ]
+
+JAZZMIN_SETTINGS = {
+'site_title': 'Администрирование каталога',
+    'site_header': 'Каталог игр',
+    'site_brand': 'Каталог игр',
+    'welcome_sign': 'Управление каталогом видеоигр',
+    'show_sidebar': True,
+    'navigation_expanded': True,
+    'order_with_respect_to': [
+        'games',
+        'games.game',
+        'games.developer',
+        'games.platform',
+        'auth',
+        'auth.user',
+        'auth.group',
+    ],
+    'icons': {
+        'games': 'fas fa-gamepad',
+        'games.game': 'fas fa-dice',
+        'games.developer': 'fas fa-user-astronaut',
+        'games.platform': 'fas fa-desktop',
+        'auth': 'fas fa-users-cog',
+        'auth.user': 'fas fa-user',
+        'auth.group': 'fas fa-users',
+    },
+    'show_ui_builder': False,
+}
+
+JAZZMIN_SETTINGS = {
+    'site_title': 'Администрирование каталога',
+    'site_header': 'Каталог игр',
+    'site_brand': 'Каталог игр',
+    'welcome_sign': 'Управление каталогом видеоигр',
+    'show_sidebar': True,
+    'navigation_expanded': True,
+    'order_with_respect_to': [
+        'games',
+        'games.game',
+        'games.developer',
+        'games.platform',
+        'auth',
+        'auth.user',
+        'auth.group',
+    ],
+    'icons': {
+        'games': 'fas fa-gamepad',
+        'games.game': 'fas fa-dice',
+        'games.developer': 'fas fa-user-astronaut',
+        'games.platform': 'fas fa-desktop',
+        'auth': 'fas fa-users-cog',
+        'auth.user': 'fas fa-user',
+        'auth.group': 'fas fa-users',
+    },
+    'show_ui_builder': False,
+    "topmenu_links": [
+        {"name": "Home", "url": "admin:index", "permissions": ["auth.view_user"]},
+        {"name": "Support", "url": "https://t.me/ar_nursultan", "new_window": True},
+        {"model": "auth.User"},
+    ],
+    "changeform_format": "horizontal_tabs",
+}
+
+JAZZMIN_UI_TWEAKS = {
+#  Light themes
+    # "theme" : "flatly",
+    # "theme" : "simplex",
+    # "theme" : "cerulean",
+    # "theme" : "cosmo",
+    # "theme" : "journal",
+    # "theme" : "litera",
+    # "theme" : "lumen",
+    # "theme" : "lux",
+    # "theme" : "materia",
+    # "theme" : "minty",
+    # "theme" : "pulse",
+    # "theme" : "sandstone",
+    # "theme" : "simplex",
+    # "theme" : "sketchy",
+    # "theme" : "spacelab",
+    # "theme" : "united",
+    # "theme" : "yeti",
+    #  Dark themes
+    # "theme": "darkly",
+    "theme" : "slate",
+    # "theme" : "cyborg",
+    # "theme" : "solar",
+    # "theme" : "superhero",
+    'dark_mode_theme': 'slate',
+    'navbar_small_text': False,
+    'footer_small_text': False,
+    'sidebar_nav_small_text': False,
+    'sidebar_nav_legacy_style': True,
+    'sidebar_nav_flat_style': True,
+    'sidebar_nav_child_indent': True,
+    'sidebar_nav_compact_style': True,
+    'button_classes': {
+        'primary': 'btn-outline-primary',
+        'secondary': 'btn-outline-secondary',
+        'info': 'btn-info',
+        'success': 'btn-success',
+        'warning': 'btn-warning',
+        'danger': 'btn-danger',
+    },
+}
 
 MIDDLEWARE = [
     'debug_toolbar.middleware.DebugToolbarMiddleware',
@@ -73,8 +187,23 @@ CACHES = {
 }
 
 REST_FRAMEWORK = {
+    'DEFAULT_CHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.BasicAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'games.permissions.IsAdminOrReadOnly',
+    ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 10,
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Game API',
+    'DESCRIPTION': 'API каталога. видеоигр: поиск, фильтрация и управление играми.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
 }
 
 LOGGING = {
